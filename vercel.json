@@ -62,6 +62,14 @@
           "value": "camera=(), microphone=(), geolocation=(self)"
         },
         {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        },
+        {
           "key": "Content-Security-Policy",
           "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests; script-src 'self' 'unsafe-inline' https://s3.tradingview.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://s3.tradingview.com https://www.tradingview-widget.com https://www.google-analytics.com; font-src 'self' data:; connect-src 'self' https:; frame-src 'self' https://s3.tradingview.com https://www.tradingview-widget.com https://www.tradingview.com; worker-src 'self' blob:;"
         }
