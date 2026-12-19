@@ -244,3 +244,34 @@ Redis durante a série: `5.793.770` comandos totais, `65` hits / `14` misses no 
 ### 9.4 Comparação com Produção (Azure F1 Free)
 
 Os números acima medem exclusivamente o ambiente local (12 vCPUs compartilhados em WSL 2, PostgreSQL e Redis em localhost). Em produção (Azure App Service Linux Free F1, `brazilsouth`, 1 GB RAM compartilhada, sem *Always On*, 60 min CPU/dia), o sistema está sujeito a *cold starts* e suspensão por inatividade, devendo ser avaliado separadamente pelas métricas reais registradas em [cloud-production.md](./cloud-production.md) e [runbooks-and-dr.md](../operations/runbooks-and-dr.md).
+
+---
+
+## 10. Hardening Final v3.2.0 — `EXPLAIN (ANALYZE, BUFFERS)` Warm-Buffer, Mix k6 e Soak 15 min
+
+### 10.1 Correção Metodológica `EXPLAIN (ANALYZE, BUFFERS)` (`2.477` linhas)
+
+A comparação anterior (`1.088,811 ms → 1,477 ms`, `737×`) misturou cache frio de disco com o ganho do índice. Medindo na **mesma sessão** com buffers aquecidos (`shared hit` apenas):
+
+| Consulta (`LIMIT 400`) | `Seq Scan` (índice desativado) | Com `ix_exchange_rates_base_ref_ingested_desc` | Ganho real *warm-buffer* |
+| :--- | :--- | :--- | :--- |
+| `base_currency = 'USD'` (`1.540` linhas) | Planning `0,329 ms` · Exec **`0,562 ms`** (`50` buffers) | Planning **`0,069 ms`** · Exec **`0,145 ms`** (`68` buffers, `Index Scan`) | **`3,88×` mais rápido** (`-74,2%` exec, `-79,0%` planning) |
+| `base_currency = 'EUR'` (`145` linhas) | Planning `0,069 ms` · Exec **`0,221 ms`** (`47` buffers) | Planning `0,102 ms` · Exec **`0,206 ms`** (`25` buffers, `Bitmap Scan`) | **`-46,8%` páginas lidas** (`1,07×` em tabela pequena) |
+
+### 10.2 Suíte `k6` Aprimorada (Sem Concorrência de Builds)
+
+Mix: `50%` `cached` (`/currencies`, `/rates/latest?base=USD`, `/providers`), `30%` `db_uncached` (`/assets/search`, `/rates/history`, `/calendar/events`), `20%` `compute` (`POST /convert`, `POST /calculators/compound-interest`).
+
+| Cenário | Reqs | RPS | `200` | `429` | `5xx` | Timeout | `p50` | `p95` | `p99` | `max` | Observação |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `cold` (10 VUs, 10 s, rotas corrigidas) | **`46.773`** | **`4.675,81`** | **`46.773` (100%)** | `0` | `0` | `0` | `1,48 ms` | **`4,65 ms`** | **`6,35 ms`** | `462,66 ms` | `cached p95=2,80`, `db p95=5,73`, `compute p95=3,16` |
+| `recovery` (20→100→10 VUs, 55 s)* | `42.934` | `779,85` | `34.353` | `0` | `0` | `0` | `1,39 ms` | `6,01 ms` | `10,46 ms` | `70,08 ms` | `8.581` `400/404` de 2 rotas mal digitadas no script\* |
+| `soak` (25 VUs, **`900 s` / 15 min**)* | **`217.908`** | `242,09` | `174.327` | **`0`** | **`0`** | **`0`** | `1,89 ms` | **`6,79 ms`** | **`10,45 ms`** | `37,24 ms` | `43.581` `400/404` de 2 rotas mal digitadas no script\* |
+
+*\*Nos ensaios `recovery` e `soak`, os parâmetros `symbol=` (em vez de `quote=`) e `/calendar` (em vez de `/calendar/events`) produziram exatamente `20%` de respostas `400`/`404` (`http_other`). Todos os `80%` restantes (incluindo 100% de `cached`, `compute` e `/assets/search`) retornaram `HTTP 200`, com `0` `429`, `0` `5xx` e `0` timeouts. O script corrigido foi revalidado no cenário `cold` acima com `100,00%` `HTTP 200`.*
+
+**Telemetria `soak` (15 amostras @ 60 s):**
+- **Memória API:** `144,0 MiB` (inicial pós-GC) → estável entre **`114,6–127,9 MiB`** (`126,4 MiB` na amostra #15 — **zero vazamento**).
+- **CPU API:** `30,58–55,99%` em carga (`4,07%` no final).
+- **Redis:** `2,02M → 1,99M` de memória (`+406.640` comandos; `hits 105→348`, `misses 91→94`).
+- **PostgreSQL:** `1` conexão ativa / `1–2` conexões ociosas constantes.

@@ -70,3 +70,14 @@ flowchart LR
 2. **Investigar:** correlacionar `X-Correlation-ID`, logs do Azure (`az webapp log tail`), `ingestion_runs` no Neon e métricas Upstash.
 3. **Recuperar:** restaurar backup validado (`pg_dump -Fc`) se houver corrupção de dados; revalidar `/health/ready` e `/api/v1/providers`.
 4. **Registrar:** documentar causa raiz, impacto e ação preventiva (política pública de reporte em [`SECURITY.md`](../../SECURITY.md)).
+
+---
+
+## 6. Hardening Final & OWASP ZAP Baseline (`v3.2.0`)
+
+- **Endpoint público `/health/ready`:** payload reduzido exclusivamente a `{"status","database","cache"}` (removidos `version`, `l1Cache` e contagens internas de `providers`; validado em `FinancialPlatformIntegrationTests`).
+- **OWASP ZAP Baseline (`ghcr.io/zaproxy/zaproxy:stable`, rede Docker isolada):**
+  - **API (`GET /api/v1/currencies` na rede isolada):** `FAIL=0`, `PASS=66`, `WARN=2` (`CORP` ausente `[90004]` corrigido com `Cross-Origin-Resource-Policy: cross-origin`; cache em `404` `[10049]` é informativo/benigno).
+  - **Front-end (`http://frontend:8080`):** `FAIL=0`, `PASS=63`, `WARN=5` (adicionados `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: cross-origin` e replicados `Permissions-Policy`/`X-Frame-Options`/`Referrer-Policy` no bloco `/assets/` em `frontend/nginx.conf` e em `vercel.json`).
+  - **Exceções intencionais documentadas:** `script-src 'unsafe-inline'` e ausência de `COEP: require-corp` são mantidos exclusivamente para compatibilidade com os widgets oficiais *display-only* do TradingView.
+- **Estado GitHub verificado (somente leitura):** `secret_scanning=enabled`, `secret_scanning_push_protection=enabled`, `dependabot_security_updates=disabled`, `vulnerability-alerts=404`, `dependency-graph=404`. Para reativar `actions/dependency-review-action`, o proprietário deve habilitar **Dependency Graph** e **Dependabot alerts** em `Settings → Code security`.

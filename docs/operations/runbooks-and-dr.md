@@ -8,7 +8,8 @@ Avaliamos três alternativas para desacoplar o `ScheduledIngestionHostedService`
 | --- | --- | --- | --- |
 | **Azure Functions (Consumption)** | Execução agendada independente | Exige Azure Storage Account (armazenamento/transações podem gerar cobrança após cota mínima ou em créditos estudantis) | Descartada sob meta estrita R$ 0,00 |
 | **Azure Container Apps Jobs** | Executa imagem Docker agendada | Exige Log Analytics + ACR (ou pull externo) com risco de consumo de créditos ao exceder franquia gratuita | Descartada sob meta estrita R$ 0,00 |
-| **`ScheduledIngestionHostedService` + lease PostgreSQL** | Zero custo adicional; idempotência garantida por `pg_try_advisory_xact_lock`; preserva última observação válida em falhas | Não roda enquanto o worker F1 está suspenso por inatividade | **Mantida** até eventual aprovação de orçamento cloud |
+| **GitHub Actions agendado (`cron`)** | Minutos ilimitados gratuitos em repositório público; aderente aos Termos de Uso; zero *keep-alive* artificial no Azure F1 | Jitter de agendamento (`15–60 min`), pausa automática após `60` dias sem atividade no repositório e necessidade de duplicar credenciais Neon/provedores em GitHub Secrets | **Viável como opção futura**, dependente de autorização explícita do proprietário para replicar segredos |
+| **`ScheduledIngestionHostedService` + lease PostgreSQL** | Zero custo adicional; idempotência garantida por `pg_try_advisory_xact_lock`; preserva última observação válida em falhas | Não roda enquanto o worker F1 está suspenso por inatividade | **Mantida** até eventual aprovação de orçamento cloud ou replicação de segredos no GitHub |
 
 Não são utilizadas requisições artificiais para impedir a suspensão do Azure F1.
 
@@ -38,7 +39,18 @@ Não são utilizadas requisições artificiais para impedir a suspensão do Azur
 | Indisponibilidade Upstash Redis | 0 (cache efêmero) | 0 (automático) | Degradação imediata para cache L1 em memória + rate limiter local + PostgreSQL autoritativo |
 | Indisponibilidade de provedor externo | 0 (último dado válido) | Automático | Circuit breaker Polly + fallback para observações persistidas; `ecb-data` trata janelas vazias como `empty` |
 
-*Evidência verificada:* simulacro de restauração não destrutivo (`aurora_fx_restore_verify`) confirmou paridade integral das 7 tabelas financeiras (`currencies=33`, `providers=6`, `exchange_rates=2477`, `economic_indicators=7302`, `commodity_observations=1646`, `economic_calendar_events=76`, `market_asset_snapshots=11`).
+*Evidência verificada (backup + migration `Up`/`Down`):*
+- Simulacro de restauração não destrutivo (`aurora_fx_restore_verify`) confirmou paridade integral das 7 tabelas financeiras (`currencies=33`, `providers=6`, `exchange_rates=2477`, `economic_indicators=7302`, `commodity_observations=1646`, `economic_calendar_events=76`, `market_asset_snapshots=11`).
+- Drill isolado da migration `20261219160000_AddExchangeRateBaseLatestIndex` em `aurora_fx_mig_verify` (restaurado de `aurora_fx_pre_cloud_20261219_085938.dump`): `Up` (`CREATE INDEX ix_exchange_rates_base_ref_ingested_desc`) em **`202,2 ms`** (`120 kB`, lock `SHARE` breve, não bloqueia leituras), `Down` (`DROP INDEX`) em **`149,7 ms`**, mantendo `2.477` linhas íntegras.
+- Pipeline `.github/workflows/backend-deploy.yml` inclui etapa protegida de migration (`--migrate-only`) antes do deploy Azure quando o segredo `NEON_DIRECT_CONNECTION_STRING` estiver configurado.
+
+---
+
+## 3.1 Custo operacional de comandos Redis (Rate Limiting vs. Upstash Free)
+
+- Cada requisição `/api/v1/*` executa **`1` `EVAL` Lua atômico** no Redis (`INCR` + `EXPIRE` na criação da janela) — independente do cache L1, pois o limite é distribuído por IP entre réplicas.
+- Em *hits* da camada L1 (`IMemoryCache`, TTL ≤ `30 s`), leituras adicionais de dados no L2 (`GET`/`SET`) são evitadas.
+- **Teto prático no Upstash Free (`500.000` comandos/mês):** ~`450.000–500.000` requisições `/api/v1/*` por mês (`~15.000/dia`), com degradação automática para rate limiter local em caso de exaustão ou indisponibilidade do Redis.
 
 ---
 

@@ -270,18 +270,18 @@ Resultados verificados na branch `feat/engineering-excellence` (detalhes complet
 
 | Suíte | Comando verificado | Aprovados | Reprovados | Ignorados | Escopo e observações |
 | :--- | :--- | ---: | ---: | ---: | :--- |
-| **Vitest (Front-end)** | `npx vitest run --coverage --maxWorkers=2` | **172** | **0** | **0** | 38 arquivos; cobertura `All files`: `84,37%` stmts, `71,63%` branch, `78,05%` funcs, `87,36%` lines |
-| **Backend UnitTests (Release)** | `dotnet test backend/tests/Aurora.UnitTests/Aurora.UnitTests.csproj -c Release --no-build` | **99** | **0** | **0** | Coverlet isolado: `27,19%` linhas / `39,66%` branches (`Application` `56,36%`, `Domain` `79,39%`, `Infrastructure` `18,31%`) |
-| **Backend ArchitectureTests** | `dotnet test backend/tests/Aurora.ArchitectureTests/Aurora.ArchitectureTests.csproj -c Release --no-build` | **3** | **0** | **0** | Fronteiras do monólito modular (`NetArchTest.Rules`) |
-| **Playwright E2E Determinístico** | `npx playwright test --workers=2 --reporter=list` | **7** | **0** | **22** | Navegação completa incluindo `/sources`, `/privacy`, `/terms`, tema, idioma e conversão mockada. Os 22 specs pulados exigem `PLAYWRIGHT_BASE_URL` |
-| **Lint, Type-check, Audit & Builds** | `npm run lint`, `npm run type-check`, `npm audit`, `npm run build`, `dotnet build -c Release` | **5/5** | **0** | **0** | `0` erros ESLint/TS/Roslyn `latest-recommended`; `0` vulnerabilidades npm e NuGet |
-| **Varredura de Segredos** | `gitleaks detect --source . --no-banner` | **174 commits** | **0** | **0** | Zero vazamentos de segredos detectados no histórico escaneado |
+| **Vitest (Front-end)** | `npx vitest run --coverage --maxWorkers=2` | **176** | **0** | **0** | 39 arquivos; cobertura `All files`: `84,93%` stmts, `74,34%` branch, `79,08%` funcs, `88,05%` lines |
+| **Backend Deduplicado (`Unit` ∪ `Integration`)** | `dotnet test backend/AuroraFx.sln --collect:"XPlat Code Coverage"` | **144** | **0** | **0** | `112` Unit + `29` Integration (Testcontainers) + `3` Architecture; **`77,07%` linhas / `49,70%` branches** (`Domain 85,55%`, `Infra 77,78%`, `App 73,38%`, `Api 71,32%`) |
+| **Playwright E2E (stack local)** | `PLAYWRIGHT_BASE_URL=http://localhost:3000 npx playwright test` | **17** | **12** | **0** | `aurora` (`7/7`) e `fx-studio` (`3/3`) aprovados; `live-portal` / `observatory` / `design-system` afetados por limite `60/min` e timing SwiftShader (regressão `title` em `IndicatorLegend` corrigida) |
+| **OWASP ZAP Baseline (isolado)** | `ghcr.io/zaproxy/zaproxy:stable zap-baseline.py` | **`0` FAIL** | **0** | **0** | `api`: `66 PASS / 2 WARN` (`CORP` corrigido); `frontend`: `63 PASS / 5 WARN` (`COOP`, `CORP` e `Permissions-Policy` aplicados) |
+| **Lint, Type-check, Audit & Builds** | `npm run lint`, `type-check`, `audit`, `build`, `dotnet build -c Release` | **5/5** | **0** | **0** | `0` erros ESLint/TS/Roslyn `latest-recommended`; `0` vulnerabilidades npm e NuGet |
+| **Varredura de Segredos** | `gitleaks detect --source . --no-banner` | **178+ commits** | **0** | **0** | Zero vazamentos de segredos detectados no histórico escaneado |
 
-### ⚡ Desempenho (`EXPLAIN ANALYZE` & `k6`, laboratório local)
+### ⚡ Desempenho (`EXPLAIN BUFFERS` & `k6`, laboratório local)
 
-No ciclo documentado em [`docs/architecture/performance-baseline.md`](docs/architecture/performance-baseline.md) §9: o índice composto `ix_exchange_rates_base_ref_ingested_desc` reduziu a consulta de taxas recentes de `1.088,811 ms` (`Seq Scan`) para **`1,477 ms`** (`Index Scan`, **`737×`**); o cache multinível **L1 (`IMemoryCache`, `30 s`) + L2 (Redis)** sustentou **`9.165,87 req/s`** no cenário `stress` aquecido (`100 VUs`, `137.564` `HTTP 200`, `0` `429`, `0` `5xx`, `p95 = 25,46 ms`, `p99 = 44,43 ms`).
+No ciclo documentado em [`docs/architecture/performance-baseline.md`](docs/architecture/performance-baseline.md) §10: com buffers aquecidos (`2.477` linhas), o índice composto `ix_exchange_rates_base_ref_ingested_desc` acelerou a consulta `USD` de `0,562 ms` para **`0,145 ms`** (**`3,88×`**, `-79,0%` planning) e reduziu em `-46,8%` os buffers lidos em `EUR`. Na suíte `k6` mista sem concorrência de builds: `cold` `100%` `HTTP 200` (`4.675,81 req/s`, `p95=4,65 ms`, `p99=6,35 ms`) e **`soak` de `15 min` (`900 s`)** com `217.908` reqs, `0` `429`/`5xx`/timeouts e memória estável (`114,6–127,9 MiB`).
 
-> Testes de integração `.NET` (`Aurora.IntegrationTests` com PostgreSQL + Redis via Testcontainers) e auditoria online NuGet executam no workflow remoto [`backend-ci.yml`](.github/workflows/backend-ci.yml).
+> Testes de integração `.NET` (`Aurora.IntegrationTests` com PostgreSQL + Redis via Testcontainers) e auditoria online NuGet também executam no workflow remoto [`backend-ci.yml`](.github/workflows/backend-ci.yml).
 
 ---
 
@@ -310,7 +310,7 @@ No ciclo documentado em [`docs/architecture/performance-baseline.md`](docs/archi
 
 - **[`frontend-ci.yml`](.github/workflows/frontend-ci.yml):** executa `npm ci`, `lint`, `type-check`, `test:coverage`, `build` e `playwright test` (Chromium) em Node.js 24.
 - **[`backend-ci.yml`](.github/workflows/backend-ci.yml):** executa `dotnet restore`, build `Release`, suíte completa com coleta Coverlet (`XPlat Code Coverage`), auditoria NuGet, validação `docker compose config` + build das imagens `api`/`frontend` e validação IaC **`az bicep build` / `build-params`**.
-- **[`backend-deploy.yml`](.github/workflows/backend-deploy.yml):** publica o back-end no Azure App Service (`meridian-gfi-api`) via autenticação **GitHub OIDC** somente após aprovação de `backend-ci.yml` em `main` (com `workflow_dispatch` para rollback/redeploy e validação pós-deploy de `/health/live` e `/health/ready`).
+- **[`backend-deploy.yml`](.github/workflows/backend-deploy.yml):** publica o back-end no Azure App Service (`meridian-gfi-api`) via autenticação **GitHub OIDC** somente após aprovação de `backend-ci.yml` em `main` (com etapa protegida `--migrate-only` quando `NEON_DIRECT_CONNECTION_STRING` está configurada, `workflow_dispatch` para rollback/redeploy e validação pós-deploy de `/health/live` e `/health/ready`).
 - **[`security.yml`](.github/workflows/security.yml):** executa varredura `Gitleaks`, `npm audit --audit-level=high`, `Trivy` + geração de **SBOM CycloneDX** e análise estática `CodeQL` (JavaScript/TypeScript e C#), com Actions fixadas por commit SHA. *(O `Dependency Review` foi avaliado no PR #40 e aguarda habilitação do GitHub Dependency Graph em `Settings → Code security`.)*
 - **Infraestrutura como Código (IaC):** [`infra/azure/main.bicep`](infra/azure/README.md) versiona os recursos gratuitos Azure (`meridian-plan` F1, `meridian-gfi-api`, `meridian-github-oidc` e RBAC restrito) sem sobrescrever segredos de App Settings. Runbooks e Disaster Recovery em [`docs/operations/runbooks-and-dr.md`](docs/operations/runbooks-and-dr.md).
 - **Empacotamento Docker & Vercel:** `compose.yaml` orquestra `postgres`, `redis`, `migrator` (execução única), `api` e `frontend` compartilhando o catálogo canônico `world-countries.json` via `.dockerignore` restritivo na raiz. `vercel.json` configura build e headers de produção para o front-end estático.
