@@ -38,7 +38,7 @@ flowchart LR
 | **A03 Injection (SQL/XSS/CSV/Log)** | Queries EF Core parametrizadas; `EF.Functions.ILike` com escape explícito de `\`, `%`, `_`; CSP estrita no front-end e API (`default-src 'none'`); neutralização de formula injection em `csvExport.ts`; `LogSanitizer` contra CR/LF |
 | **A04 Insecure Design / API4** | Governança explícita de 22 provedores; provedores restritos retornam lista vazia sem tráfego externo; rate limiting + limite de corpo `64 KB` + paginação limitada |
 | **A05 Security Misconfiguration / API8** | Headers `HSTS`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `CSP`; Roslyn `latest-recommended` com `TreatWarningsAsErrors=true`; Docker `USER $APP_UID` |
-| **A06 Vulnerable Components** | `npm audit` = `0` vulnerabilidades; `dotnet list --vulnerable` = `0`; Dependabot + Dependency Review + Trivy + CycloneDX SBOM |
+| **A06 Vulnerable Components** | `npm audit` = `0` vulnerabilidades; `dotnet list --vulnerable` = `0`; Dependabot, Trivy + CycloneDX SBOM ativos (`actions/dependency-review-action` avaliado no PR #40 e pendente de habilitação do *Dependency Graph* em `Settings → Code security`) |
 | **A07 Auth Failures** | Sem autenticação de usuários finais; CI/CD usa OIDC sem chaves fixas |
 | **A08 Software Integrity / API10** | GitHub Actions fixadas por commit SHA; validação estrita de payloads de provedores externos antes de persistir |
 | **A09 Logging & Monitoring** | OpenTelemetry, logs estruturados JSON UTC, `X-Correlation-ID`, `/health/live` e `/health/ready` sem dados sensíveis |
