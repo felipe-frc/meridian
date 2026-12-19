@@ -14,7 +14,9 @@ import type { GlobeHandle } from "@/components/observatory/GlobeStage";
 import type { GeographicPoint } from "@/components/observatory/observatoryGeography";
 import { useObservatoryLocation } from "@/components/observatory/useObservatoryLocation";
 import { isPlatformBackendConfigured, platformApi } from "@/services/platformApi";
-const GlobeStage = lazy(() => import("@/components/observatory/GlobeStage").then(m => ({ default: m.GlobeStage })));
+// Start the route-only engine download alongside geography, not after its response.
+const globeModule = import("@/components/observatory/GlobeStage");
+const GlobeStage = lazy(() => globeModule.then(m => ({ default: m.GlobeStage })));
 const CountryPanel = lazy(() => import("@/components/observatory/CountryPanel").then(m => ({ default: m.CountryPanel })));
 const WorldAnalysis = lazy(() => import("@/components/observatory/WorldAnalysis").then(m => ({ default: m.WorldAnalysis })));
 const MarketOverview = lazy(() => import("@/components/widgets/TradingViewWidgets").then(m => ({ default: m.TradingViewMarketOverview })));
@@ -34,8 +36,6 @@ export default function OverviewPage() {
   const search = useSearch();
   const [, navigate] = useLocation();
   const [sceneReady, setSceneReady] = useState(false);
-  const [globeMounted, setGlobeMounted] = useState(false);
-  const [tickerReady, setTickerReady] = useState(false);
   const scenePresented = useCallback(() => setSceneReady(true), []);
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
   const globe = useRef<GlobeHandle>(null), leader = useRef<SVGPathElement>(null), panel = useRef<HTMLElement>(null), selector = useRef<HTMLButtonElement>(null);
@@ -43,21 +43,6 @@ export default function OverviewPage() {
   const root = useRef<HTMLDivElement>(null), ticker = useRef<HTMLDivElement>(null);
   const geography = useQuery({ queryKey: ["observatory", "geography"], queryFn: ({ signal }) => platformApi.getObservatoryGeography(signal), enabled, staleTime: 24 * 3600_000 });
   const snapshot = useQuery({ queryKey: ["observatory", "snapshot", indicator], queryFn: ({ signal }) => platformApi.getObservatorySnapshot(indicator, signal), enabled: enabled && sceneReady && view === "globe", staleTime: 60_000, refetchInterval: query => query.state.data?.coverage === 0 ? 5000 : false });
-  useEffect(() => {
-    if (!geography.data || globeMounted) return;
-    const frame = requestAnimationFrame(() => setGlobeMounted(true));
-    return () => cancelAnimationFrame(frame);
-  }, [geography.data, globeMounted]);
-  useEffect(() => {
-    if (!sceneReady || tickerReady) return;
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
-    if (w.requestIdleCallback) {
-      const id = w.requestIdleCallback(() => setTickerReady(true), { timeout: 2500 });
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(() => setTickerReady(true), 1500);
-    return () => window.clearTimeout(timer);
-  }, [sceneReady, tickerReady]);
   const data = snapshot.data;
   const country = geography.data?.countries.find(c => c.iso3 === selected);
   useEffect(() => {
@@ -169,7 +154,7 @@ export default function OverviewPage() {
           {screenError && <p role="alert">{isPt ? "Tela cheia indisponível" : "Fullscreen unavailable"}</p>}
         </div>
         <div className="observatory-visual">
-          {geography.data && globeMounted ? <Suspense fallback={<div className="observatory-loading"><LoadingCard label={isPt ? "Preparando o globo…" : "Preparing the globe…"} /></div>}><GlobeStage active={view === "globe"} onReady={scenePresented} ref={globe} geography={geography.data} snapshot={data} language={language} selected={closing ? undefined : selected} location={locationPoint} rotating={rotating} showCentres={tab === "markets" && !!selected} reducedMotion={reducedMotion} activeBand={activeBand} onSelect={select} leaderRef={leader} /></Suspense>
+          {geography.data ? <Suspense fallback={<div className="observatory-loading"><LoadingCard label={isPt ? "Preparando o globo…" : "Preparing the globe…"} /></div>}><GlobeStage active={view === "globe"} onReady={scenePresented} ref={globe} geography={geography.data} snapshot={data} language={language} selected={closing ? undefined : selected} location={locationPoint} rotating={rotating} showCentres={tab === "markets" && !!selected} reducedMotion={reducedMotion} activeBand={activeBand} onSelect={select} leaderRef={leader} /></Suspense>
             : <div className="observatory-loading">{geography.isError ? <ErrorCard message={isPt ? "Geografia indisponível no momento." : "Geography currently unavailable."} onRetry={() => void geography.refetch()} /> : enabled ? <LoadingCard /> : <p role="status">{isPt ? "Observatório indisponível neste ambiente. Os demais módulos continuam acessíveis pela navegação." : "Observatory unavailable in this environment. Other modules remain accessible through navigation."}</p>}</div>}
         </div>
         <svg className="observatory-leader" aria-hidden="true"><path ref={leader} /><circle r="8" /><circle r="4" />{country && <foreignObject width="146" height="74"><span><FlagImage countryCode={country.iso2} original decorative />{countryName(country, language)}</span></foreignObject>}</svg>
@@ -180,7 +165,7 @@ export default function OverviewPage() {
         <div className="observatory-analysis-grid">{(["indices", "br-equities", "global-equities", "crypto"] as const).map(category =>
           <Suspense key={category} fallback={<LoadingCard />}><MarketOverview category={category} /></Suspense>)}</div>
       </div>}
-      <div ref={ticker} className="observatory-ticker">{tickerReady && <Suspense fallback={null}><Ticker fitContent ready={sceneReady} /></Suspense>}</div>
+      <div ref={ticker} className="observatory-ticker"><Suspense fallback={null}><Ticker fitContent ready={sceneReady} /></Suspense></div>
     </div>
   );
 }

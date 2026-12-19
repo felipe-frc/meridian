@@ -17,7 +17,7 @@ export function IndicatorLegend({ snapshot, language, error, activeBand, onBandC
       <div className="observatory-scale observatory-scale-labels" aria-label={isPt ? "Faixas do indicador" : "Indicator bands"} onPointerLeave={event => { if (event.pointerType !== "touch") onBandChange(); }} onKeyDown={event => { if (event.key === "Escape") onBandChange(); }}>
         {[...economicScale(snapshot), ...(diverges(snapshot) ? [ZERO_COLOR] : [])].map((color, index) => {
           const bandLabel = index === 6 ? interval(index) : `${scaleLabel(index / 6)} – ${scaleLabel((index + 1) / 6)}`;
-          return <button key={color} type="button" aria-label={bandLabel} title={interval(index)} aria-describedby={activeBand === index ? rangeId : undefined} aria-pressed={activeBand === index} data-muted={activeBand !== undefined && activeBand !== index} onPointerEnter={event => { if (event.pointerType !== "touch") onBandChange(index); }} onFocus={() => onBandChange(index)} onBlur={() => onBandChange()} onClick={() => onBandChange(index)}><i style={{ background: color }} />{bandLabel}</button>;
+          return <button key={color} type="button" aria-label={bandLabel} aria-describedby={activeBand === index ? rangeId : undefined} aria-pressed={activeBand === index} data-muted={activeBand !== undefined && activeBand !== index} onPointerEnter={event => { if (event.pointerType !== "touch") onBandChange(index); }} onFocus={() => onBandChange(index)} onBlur={() => onBandChange()} onClick={() => onBandChange(index)}><i style={{ background: color }} />{bandLabel}</button>;
         })}
       </div>
 
