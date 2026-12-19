@@ -330,6 +330,54 @@ public sealed class ProviderAndCacheTests
     }
 
     [Fact]
+    public async Task RedisFinancialCache_L1StampedeProtection_CallsFactoryOnceFor32ConcurrentCallers()
+    {
+        using var memory = new MemoryCache(new MemoryCacheOptions { SizeLimit = 32 });
+        var telemetry = new CapturingTelemetry();
+        var cache = new RedisFinancialCache(telemetry, NullLogger<RedisFinancialCache>.Instance, redis: null, memoryCache: memory);
+
+        var factoryCalls = 0;
+        var startGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tasks = Enumerable.Range(0, 32).Select(async _ =>
+        {
+            await startGate.Task;
+            return await cache.GetOrCreateAsync("aurora:v1:fx:latest:STAMPEDE", TimeSpan.FromSeconds(15), async ct =>
+            {
+                Interlocked.Increment(ref factoryCalls);
+                await Task.Delay(25, ct);
+                return "single-value";
+            }, CancellationToken.None);
+        }).ToArray();
+
+        startGate.SetResult();
+        var results = await Task.WhenAll(tasks);
+
+        Assert.All(results, r => Assert.Equal("single-value", r));
+        Assert.Equal(1, factoryCalls);
+        Assert.Equal(0, cache.ActiveSingleFlightKeyCount);
+    }
+
+    [Fact]
+    public async Task RedisFinancialCache_HonorsShortTtlInL1AndIsolatesSeparateInstances()
+    {
+        using var memA = new MemoryCache(new MemoryCacheOptions { SizeLimit = 32 });
+        using var memB = new MemoryCache(new MemoryCacheOptions { SizeLimit = 32 });
+        var telemetry = new CapturingTelemetry();
+        var cacheA = new RedisFinancialCache(telemetry, NullLogger<RedisFinancialCache>.Instance, redis: null, memoryCache: memA);
+        var cacheB = new RedisFinancialCache(telemetry, NullLogger<RedisFinancialCache>.Instance, redis: null, memoryCache: memB);
+
+        var vA1 = await cacheA.GetOrCreateAsync("aurora:v1:fx:latest:TTL", TimeSpan.FromMilliseconds(80), _ => Task.FromResult("a-1"), CancellationToken.None);
+        var vB1 = await cacheB.GetOrCreateAsync("aurora:v1:fx:latest:TTL", TimeSpan.FromMilliseconds(80), _ => Task.FromResult("b-1"), CancellationToken.None);
+        Assert.Equal("a-1", vA1);
+        Assert.Equal("b-1", vB1);
+
+        // Short TTL (< 30s) must expire in L1 rather than being extended to MaxL1Ttl
+        await Task.Delay(130);
+        var vA2 = await cacheA.GetOrCreateAsync("aurora:v1:fx:latest:TTL", TimeSpan.FromSeconds(5), _ => Task.FromResult("a-2"), CancellationToken.None);
+        Assert.Equal("a-2", vA2);
+    }
+
+    [Fact]
     public async Task EcbProvider_TreatsEmpty200BodyAsValidEmptyWindowNotFailure()
     {
         using var client = new HttpClient(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
