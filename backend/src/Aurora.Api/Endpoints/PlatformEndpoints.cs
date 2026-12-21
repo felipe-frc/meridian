@@ -228,10 +228,10 @@ public static class PlatformEndpoints
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var fromDate = string.IsNullOrWhiteSpace(from)
                 ? today.AddDays(-7)
-                : ParseIsoDate(from, "from");
+                : ParseIsoDate(from, nameof(from));
             var toDate = string.IsNullOrWhiteSpace(to)
                 ? today.AddDays(30)
-                : ParseIsoDate(to, "to");
+                : ParseIsoDate(to, nameof(to));
 
             var result = await service.GetEventsAsync(fromDate, toDate, country, category, page ?? 1, pageSize ?? 50, ct, source, scope);
             return Results.Ok(new EconomicCalendarResponseDto(
@@ -281,8 +281,8 @@ public static class PlatformEndpoints
             CancellationToken ct) =>
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var fromDate = string.IsNullOrWhiteSpace(from) ? today.AddDays(-30) : ParseIsoDate(from, "from");
-            var toDate = string.IsNullOrWhiteSpace(to) ? today : ParseIsoDate(to, "to");
+            var fromDate = string.IsNullOrWhiteSpace(from) ? today.AddDays(-30) : ParseIsoDate(from, nameof(from));
+            var toDate = string.IsNullOrWhiteSpace(to) ? today : ParseIsoDate(to, nameof(to));
 
             var detail = await service.GetAssetDetailAsync(category, symbol, fromDate, toDate, ct);
             return Results.Ok(new MarketAssetDetailResponseDto(

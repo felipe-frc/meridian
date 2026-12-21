@@ -218,7 +218,7 @@ export function PortalLayout({ children }: { children: ReactNode }) {
         }
       }}>
         <div className="portal-topbar">
-          <Link href="/" className="portal-logo" aria-label="Meridian — Global Financial Intelligence" onClick={dismiss}><Wordmark /></Link>
+          <Link href="/" className="portal-logo" onClick={dismiss}><span className="sr-only">Meridian — Global Financial Intelligence</span><Wordmark /></Link>
           <button className="portal-utility portal-menu" data-toggle="navigation" aria-expanded={open === "navigation" || open === "markets"} aria-label={pt ? "Navegação" : "Navigation"} onClick={() => setOpen(open === "navigation" || open === "markets" ? null : "navigation")}>{open === "navigation" || open === "markets" ? <X /> : <Menu />}</button>
           <nav aria-label={pt ? "Navegação do portal" : "Portal navigation"} className="portal-nav-items" data-open={open === "navigation" || open === "markets"}>
             {navItems.slice(0, 3).map(navLink)}

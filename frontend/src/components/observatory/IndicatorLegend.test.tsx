@@ -14,7 +14,8 @@ describe("interactive economic scale", () => {
     fireEvent.focus(bands[2]); expect(change).toHaveBeenLastCalledWith(2);
     rerender(<IndicatorLegend snapshot={snapshot} language="pt-BR" error={false} activeBand={2} onBandChange={change} />);
     expect(bands[2]).toHaveAttribute("aria-pressed", "true"); expect(bands[1]).toHaveAttribute("data-muted", "true");
-    expect(screen.getByRole("status")).toHaveTextContent(bands[2].getAttribute("aria-label")!);
+    expect(bands[2]).not.toHaveAttribute("title");
+    expect(screen.getByRole("status")).toHaveTextContent(/US\$\s*5,22\s*tri\s*–\s*US\$\s*8,09\s*tri/);
     fireEvent.keyDown(bands[2], { key: "Escape" }); expect(change).toHaveBeenLastCalledWith();
     fireEvent.pointerLeave(container.querySelector(".observatory-scale")!); expect(change).toHaveBeenLastCalledWith();
     expect(screen.getByText("Sem dados ≠ zero")).toBeInTheDocument();

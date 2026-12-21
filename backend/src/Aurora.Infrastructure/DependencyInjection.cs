@@ -65,6 +65,7 @@ public static class DependencyInjection
             });
         }
 
+        services.AddMemoryCache(options => options.SizeLimit = 512);
         services.AddSingleton<ProviderHealthTracker>();
         services.AddSingleton<AuroraMetrics>();
         services.AddSingleton<IFinancialTelemetry>(sp => sp.GetRequiredService<AuroraMetrics>());

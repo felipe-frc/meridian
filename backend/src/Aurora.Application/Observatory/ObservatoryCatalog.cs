@@ -46,7 +46,7 @@ public static class ObservatoryCatalog
     public static readonly IReadOnlyList<ObservatoryCountry> Countries = Geography.GetProperty("countries").Deserialize<ObservatoryCountry[]>(JsonOptions)!;
     public static readonly IReadOnlyList<FinancialCentre> Centres = Geography.GetProperty("centres").Deserialize<FinancialCentre[]>(JsonOptions)!;
     public static readonly JsonElement Metadata = Load("world-bank-metadata.json");
-    public static ObservatoryCountry RequireCountry(string iso3) => Countries.FirstOrDefault(c => c.Iso3 == iso3.ToUpperInvariant())
+    public static ObservatoryCountry RequireCountry(string iso3) => Countries.FirstOrDefault(c => string.Equals(c.Iso3, iso3, StringComparison.OrdinalIgnoreCase))
         ?? throw new DomainException("invalid_observatory_country", "Unsupported country or territory.");
     private static JsonElement Load(string name)
     {

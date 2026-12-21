@@ -127,7 +127,7 @@ public sealed class ProviderOptions : IValidatableObject
     /// Test/benchmark-only transport guard that blocks all outbound HTTP calls to external providers,
     /// guaranteeing zero upstream traffic even on on-demand cache misses. Always false by default.
     /// </summary>
-    public bool ExternalCallsDisabled { get; set; } = false;
+    public bool ExternalCallsDisabled { get; set; }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {

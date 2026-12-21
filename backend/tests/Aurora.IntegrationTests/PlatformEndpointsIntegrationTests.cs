@@ -46,7 +46,7 @@ public sealed class PlatformEndpointsIntegrationTests : IClassFixture<AuroraPlat
         await store.UpsertMarketSnapshotsAsync([snapshot], CancellationToken.None);
         var redis = scope.ServiceProvider.GetRequiredService<StackExchange.Redis.IConnectionMultiplexer>().GetDatabase();
         const string key = "markets:v2:crypto:latest";
-        await redis.StringSetAsync(key, JsonSerializer.Serialize(new[] { snapshot }, new JsonSerializerOptions(JsonSerializerDefaults.Web)), TimeSpan.FromMinutes(10));
+        await redis.StringSetAsync(key, JsonSerializer.Serialize(new[] { snapshot }, JsonSerializerOptions.Web), TimeSpan.FromMinutes(10));
         try
         {
             using var client = _fixture.Factory.CreateClient();

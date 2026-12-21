@@ -313,6 +313,10 @@ public sealed class AuroraDbContext : DbContext
             b.HasIndex(x => new { x.BaseCurrency, x.QuoteCurrency, x.ReferenceTimestamp })
                 .IsDescending(false, false, true)
                 .HasDatabaseName("ix_exchange_rates_pair_ref_desc");
+
+            b.HasIndex(x => new { x.BaseCurrency, x.ReferenceTimestamp, x.IngestedAtUtc })
+                .IsDescending(false, true, true)
+                .HasDatabaseName("ix_exchange_rates_base_ref_ingested_desc");
         });
 
         modelBuilder.Entity<EconomicIndicatorEntity>(b =>

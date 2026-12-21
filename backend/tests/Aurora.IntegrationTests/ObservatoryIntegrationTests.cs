@@ -93,7 +93,7 @@ public sealed class ObservatoryIntegrationTests(AuroraPlatformFixture fixture) :
         var revised = first with { Value = 2100000000000.12345678m, ObservationStatus = "R" };
         await store.UpsertEconomicObservationsAsync([revised], default);
         Assert.Equal(2, await db.EconomicIndicators.CountAsync(e => e.IndicatorCode == definition.Code("BRA")));
-        Assert.DoesNotContain(await store.GetLatestEconomicIndicatorsAsync(default), r => r.IndicatorCode.StartsWith("OBS_"));
+        Assert.DoesNotContain(await store.GetLatestEconomicIndicatorsAsync(default), r => r.IndicatorCode.StartsWith("OBS_", StringComparison.Ordinal));
         Assert.Equal("R", Assert.Single(await store.GetLatestEconomicIndicatorsAsync(definition.Prefix, "BR", default)).ObservationStatus);
         using var client = fixture.Factory.CreateClient();
         var fxCalls = fixture.FakeFxProvider.LatestCalls;

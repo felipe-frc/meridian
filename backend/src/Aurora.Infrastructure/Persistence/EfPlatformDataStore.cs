@@ -186,8 +186,11 @@ public sealed class EfPlatformDataStore : IPlatformDataStore
 
         if (!string.IsNullOrWhiteSpace(source))
         {
-            var srcLower = source.Trim().ToLowerInvariant();
-            query = query.Where(e => e.SourceName.ToLower().Contains(srcLower));
+            var escaped = source.Trim()
+                .Replace("\\", "\\\\", StringComparison.Ordinal)
+                .Replace("%", "\\%", StringComparison.Ordinal)
+                .Replace("_", "\\_", StringComparison.Ordinal);
+            query = query.Where(e => EF.Functions.ILike(e.SourceName, $"%{escaped}%", "\\"));
         }
 
         if (string.Equals(scope, "upcoming", StringComparison.OrdinalIgnoreCase))

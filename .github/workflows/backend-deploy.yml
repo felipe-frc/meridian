@@ -109,6 +109,20 @@ jobs:
             "${{ steps.commit.outputs.sha }}" \
             "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" > publish/build-commit.txt
 
+      - name: Apply EF Core migrations safely (when NEON_DIRECT_CONNECTION_STRING is configured)
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          MIGRATION_CONN: ${{ secrets.NEON_DIRECT_CONNECTION_STRING }}
+        run: |
+          if [ -n "$MIGRATION_CONN" ]; then
+            echo "Running idempotent EF Core migrations via direct PostgreSQL connection..."
+            ConnectionStrings__AuroraDb="$MIGRATION_CONN" Ingestion__Enabled=false dotnet publish/Aurora.Api.dll --migrate-only
+            echo "- **Migrations:** \`applied via NEON_DIRECT_CONNECTION_STRING\`" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "NEON_DIRECT_CONNECTION_STRING secret is not configured; skipping automated pre-deploy migration step."
+            echo "- **Migrations:** \`skipped (secret NEON_DIRECT_CONNECTION_STRING not configured)\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Authenticate with Azure via OIDC
         if: steps.guard.outputs.skip != 'true'
         uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0

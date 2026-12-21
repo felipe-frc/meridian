@@ -61,6 +61,54 @@ jobs:
         working-directory: frontend
         run: npm audit --audit-level=high
 
+  trivy-sbom:
+    name: Trivy Scan & CycloneDX SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Run Trivy filesystem vulnerability and misconfiguration scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Generate CycloneDX SBOM (frontend)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: frontend
+          format: cyclonedx
+          output: sbom-frontend.cdx.json
+
+      - name: Generate CycloneDX SBOM (backend)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: backend
+          format: cyclonedx
+          output: sbom-backend.cdx.json
+
+      - name: Upload CycloneDX SBOM artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: meridian-cyclonedx-sbom
+          path: |
+            sbom-frontend.cdx.json
+            sbom-backend.cdx.json
+          retention-days: 30
+
   codeql:
     name: CodeQL Analysis (JavaScript/TypeScript)
     runs-on: ubuntu-latest

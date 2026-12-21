@@ -41,7 +41,7 @@ jobs:
         run: dotnet build backend/AuroraFx.sln --no-restore --configuration Release
 
       - name: Run unit, architecture, and integration tests (PostgreSQL + Redis Testcontainers)
-        run: dotnet test backend/AuroraFx.sln --no-build --configuration Release --verbosity normal
+        run: dotnet test backend/AuroraFx.sln --no-build --configuration Release --verbosity normal --collect:"XPlat Code Coverage" --results-directory coverage
 
       - name: Audit NuGet dependencies for vulnerabilities
         run: |
@@ -72,3 +72,19 @@ jobs:
         env:
           AURORA_DB_PASSWORD: ci_validation_placeholder
         run: docker compose build api frontend
+
+  infra:
+    name: Validate Infrastructure (Bicep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Compile and validate Bicep template
+        run: |
+          az bicep build --file infra/azure/main.bicep --stdout > /dev/null
+          az bicep build-params --file infra/azure/parameters/production.bicepparam --stdout > /dev/null

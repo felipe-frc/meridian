@@ -11,7 +11,7 @@ export function LanguageToggle() {
       type="button"
       onClick={toggleLanguage}
       className="portal-utility portal-language"
-      aria-label={t("toggleLanguage")}
+      aria-label={`${languageLabel} — ${t("toggleLanguage")}`}
       title={t("toggleLanguage")}
     >
       <FlagImage countryCode={language === "pt-BR" ? "BR" : "US"} original decorative />

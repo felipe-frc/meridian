@@ -32,6 +32,7 @@ public sealed class CorrelationAndSecurityMiddleware
             context.Response.Headers["X-Frame-Options"] = "DENY";
             context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
             context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+            context.Response.Headers["Cross-Origin-Resource-Policy"] = "cross-origin";
             context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
             return Task.CompletedTask;
         });

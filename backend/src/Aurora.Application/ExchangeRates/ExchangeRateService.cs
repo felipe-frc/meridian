@@ -156,7 +156,7 @@ public sealed class ExchangeRateService
                 var (storedItems, totalCount) = await _store.GetHistoricalRatesPageAsync(
                     pair, fromDate, toDate, page, pageSize, preferredProvider, ct);
 
-                var providerName = storedItems.FirstOrDefault()?.Provider ?? preferredProvider ?? "ECB/Frankfurter";
+                var providerName = storedItems.Count > 0 ? storedItems[0].Provider : preferredProvider ?? "ECB/Frankfurter";
                 var points = storedItems
                     .Select(r => new HistoricalRatePoint(DateOnly.FromDateTime(r.ReferenceTimestamp.UtcDateTime), r.Rate))
                     .ToArray();

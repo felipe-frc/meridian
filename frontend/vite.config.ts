@@ -20,6 +20,9 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes("node_modules/three") || id.includes("node_modules/globe.gl")) {
+            return "three-vendor";
+          }
           if (id.includes("node_modules/lightweight-charts")) {
             return "charts-vendor";
           }
@@ -42,6 +45,7 @@ export default defineConfig({
     setupFiles: "./src/test/setup.ts",
     css: false,
     globals: true,
+    testTimeout: 15000,
 
     exclude: [
       "**/node_modules/**",

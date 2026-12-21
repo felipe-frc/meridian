@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Aurora.Application.Abstractions;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 
@@ -8,7 +9,9 @@ namespace Aurora.Infrastructure.Caching;
 public sealed class RedisFinancialCache : IFinancialCache
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly TimeSpan MaxL1Ttl = TimeSpan.FromSeconds(30);
     private readonly IConnectionMultiplexer? _redis;
+    private readonly IMemoryCache? _memoryCache;
     private readonly IFinancialTelemetry _telemetry;
     private readonly ILogger<RedisFinancialCache> _logger;
     private readonly Dictionary<string, RefCountedGate> _singleFlightLocks = new(StringComparer.Ordinal);
@@ -23,9 +26,11 @@ public sealed class RedisFinancialCache : IFinancialCache
     public RedisFinancialCache(
         IFinancialTelemetry telemetry,
         ILogger<RedisFinancialCache> logger,
-        IConnectionMultiplexer? redis = null)
+        IConnectionMultiplexer? redis = null,
+        IMemoryCache? memoryCache = null)
     {
         _redis = redis;
+        _memoryCache = memoryCache;
         _telemetry = telemetry;
         _logger = logger;
     }
@@ -49,9 +54,16 @@ public sealed class RedisFinancialCache : IFinancialCache
         where T : class
     {
         var keyNamespace = ExtractNamespace(key);
+        if (_memoryCache is not null && _memoryCache.TryGetValue(key, out T? l1Hit) && l1Hit is not null)
+        {
+            _telemetry.RecordCacheHit(keyNamespace);
+            return l1Hit;
+        }
+
         var cached = await TryReadFromRedisAsync<T>(key, keyNamespace);
         if (cached is not null)
         {
+            StoreInL1(key, cached, ttl);
             _telemetry.RecordCacheHit(keyNamespace);
             return cached;
         }
@@ -63,9 +75,16 @@ public sealed class RedisFinancialCache : IFinancialCache
             await gate.Semaphore.WaitAsync(cancellationToken);
             entered = true;
 
+            if (_memoryCache is not null && _memoryCache.TryGetValue(key, out l1Hit) && l1Hit is not null)
+            {
+                _telemetry.RecordCacheHit(keyNamespace);
+                return l1Hit;
+            }
+
             cached = await TryReadFromRedisAsync<T>(key, keyNamespace);
             if (cached is not null)
             {
+                StoreInL1(key, cached, ttl);
                 _telemetry.RecordCacheHit(keyNamespace);
                 return cached;
             }
@@ -73,6 +92,7 @@ public sealed class RedisFinancialCache : IFinancialCache
             _telemetry.RecordCacheMiss(keyNamespace);
             var computed = await factory(cancellationToken);
             await TryWriteToRedisAsync(key, keyNamespace, computed, ttl);
+            StoreInL1(key, computed, ttl);
             return computed;
         }
         finally
@@ -124,6 +144,7 @@ public sealed class RedisFinancialCache : IFinancialCache
 
     public async Task RemoveAsync(string key, CancellationToken cancellationToken)
     {
+        _memoryCache?.Remove(key);
         if (_redis is null || !_redis.IsConnected)
         {
             return;
@@ -139,6 +160,21 @@ public sealed class RedisFinancialCache : IFinancialCache
             _telemetry.RecordCacheError(ExtractNamespace(key));
             _logger.LogWarning("Redis key eviction failed; continuing without interrupting request.");
         }
+    }
+
+    private void StoreInL1<T>(string key, T value, TimeSpan ttl)
+        where T : class
+    {
+        if (_memoryCache is null || ttl <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        var l1Ttl = ttl < MaxL1Ttl ? ttl : MaxL1Ttl;
+        using var entry = _memoryCache.CreateEntry(key);
+        entry.Value = value;
+        entry.Size = 1;
+        entry.AbsoluteExpirationRelativeToNow = l1Ttl;
     }
 
     private async Task<T?> TryReadFromRedisAsync<T>(string key, string keyNamespace)

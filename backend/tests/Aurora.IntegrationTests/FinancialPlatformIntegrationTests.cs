@@ -259,6 +259,9 @@ public sealed class FinancialPlatformIntegrationTests(AuroraPlatformFixture fixt
         using var doc = JsonDocument.Parse(await ready.Content.ReadAsStringAsync());
         Assert.Equal("Ready", doc.RootElement.GetProperty("database").GetString());
         Assert.Equal("Connected", doc.RootElement.GetProperty("cache").GetString());
+        Assert.False(doc.RootElement.TryGetProperty("version", out _));
+        Assert.False(doc.RootElement.TryGetProperty("l1Cache", out _));
+        Assert.False(doc.RootElement.TryGetProperty("providers", out _));
         Assert.True(ready.Headers.Contains("X-Correlation-ID"));
         Assert.Equal("nosniff", ready.Headers.GetValues("X-Content-Type-Options").Single());
     }

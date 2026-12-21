@@ -1,0 +1,16 @@
+root = true
+
+[*.cs]
+# Style/micro-optimization suggestions excluded from warnings-as-errors to preserve clean API contracts
+# and avoid speculative refactoring without reliability or security impact.
+# All security, correctness, reliability, disposal, and null-safety analyzers remain enforced as errors.
+dotnet_diagnostic.CA1848.severity = none # LoggerMessage source-gen delegates (optional micro-opt)
+dotnet_diagnostic.CA1873.severity = none # Logging argument evaluation guard (optional micro-opt)
+dotnet_diagnostic.CA1859.severity = none # Prefer concrete array/List over interface return/field types
+dotnet_diagnostic.CA1822.severity = none # Mark instance members static (would alter DI service signatures)
+dotnet_diagnostic.CA1716.severity = none # Identifiers matching VB reserved keywords (e.g. parameter 'to')
+dotnet_diagnostic.CA1720.severity = none # Identifiers containing type names (e.g. Decimal helper)
+dotnet_diagnostic.CA1861.severity = none # Constant array arguments in tests/seed helpers
+dotnet_diagnostic.CA1062.severity = none # Nullable reference types already enforce parameter nullability
+dotnet_diagnostic.CA2007.severity = none # ConfigureAwait(false) is unnecessary in ASP.NET Core (no SynchronizationContext)
+dotnet_diagnostic.CA1707.severity = none # Underscores allowed in test method names

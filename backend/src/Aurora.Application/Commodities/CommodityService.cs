@@ -177,7 +177,7 @@ public sealed class CommodityService
             throw new DomainException("commodity_not_found", $"Commodity series '{normalizedCode}' was not found or its provider is not enabled.");
         }
 
-        var first = items.FirstOrDefault();
+        var first = items.Count > 0 ? items[0] : null;
         var hasInternalGaps = DetectInternalGaps(items, descriptor?.Frequency ?? first?.Frequency ?? DataGranularity.Monthly);
 
         return new CommodityHistoryPage(

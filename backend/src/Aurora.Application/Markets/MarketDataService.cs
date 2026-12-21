@@ -158,7 +158,7 @@ public sealed class MarketDataService
             try
             {
                 var fetched = await enabledProvider.FetchQuotesAsync([normalizedSymbol], cancellationToken);
-                quote = fetched.FirstOrDefault();
+                quote = fetched.Count > 0 ? fetched[0] : null;
             }
             catch (ExternalProviderException)
             {

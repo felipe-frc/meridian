@@ -22,4 +22,5 @@ RUN API_ORIGIN=$(printf '%s' "$VITE_PLATFORM_API_URL" | sed -nE 's#^(https?://[^
     fi
 COPY --from=build /workspace/frontend/dist /usr/share/nginx/html
 
+USER 101
 EXPOSE 8080
