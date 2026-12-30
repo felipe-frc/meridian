@@ -3,7 +3,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY Directory.Build.props .editorconfig ./
+COPY Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY AuroraFx.sln ./
 COPY src/Aurora.Domain/Aurora.Domain.csproj src/Aurora.Domain/
 COPY src/Aurora.Application/Aurora.Application.csproj src/Aurora.Application/

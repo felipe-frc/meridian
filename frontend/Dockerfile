@@ -13,7 +13,7 @@ ARG VITE_PLATFORM_API_URL=http://localhost:8080
 ENV VITE_PLATFORM_API_URL=${VITE_PLATFORM_API_URL}
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 ARG VITE_PLATFORM_API_URL=http://localhost:8080
 COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
 RUN API_ORIGIN=$(printf '%s' "$VITE_PLATFORM_API_URL" | sed -nE 's#^(https?://[^/]+).*#\1#p') \
